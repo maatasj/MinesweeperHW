@@ -267,8 +267,26 @@ void revealEmptyTiles(Tile *tiles, int x, int y, int gridSizex, int gridSizey) {
     }
   }
 }
+int countTilesCompleted(Tile *tiles, int gridSizex, int gridSizey) {
+  int tilesCompleted = 0;
+  for (int i = 0; i < gridSizex * gridSizey; ++i) {
+    if (tiles[i].isRevealed == 1) {
+      ++tilesCompleted;
+    }
+  }
+  return tilesCompleted;
+}
+void triggerGameLoss(Tile *tiles, int gridSizex, int gridSizey) {
+  GridConfig cfg = getGridConfig(gridSizex, gridSizey);
+  // Reveal all tiles
+  for (int i = 0; i < gridSizex * gridSizey; ++i) {
+    tiles[i].isRevealed = 1;
+  }
+  // Reset game / Quit
+}
+void triggerGameWin() { return; }
 Tile *HandleInput(int *firstClickIndex, Tile *tiles, int horizontalTiles,
-                  int verticalTiles, int bombs) {
+                  int verticalTiles, int bombs, int tilesLeft) {
   Vector2 click;
   if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
 
@@ -295,13 +313,20 @@ Tile *HandleInput(int *firstClickIndex, Tile *tiles, int horizontalTiles,
           int clickY = clickIndex / horizontalTiles;
           revealEmptyTiles(tiles, clickX, clickY, horizontalTiles,
                            verticalTiles);
-        } else {
+        } else if (tiles[clickIndex].isRevealed != 1) {
           tiles[clickIndex].isRevealed = 1;
+          if (tiles[clickIndex].isMine == 1) {
+            triggerGameLoss(tiles, horizontalTiles, verticalTiles);
+          }
         }
       }
     }
+    if (countTilesCompleted(tiles, horizontalTiles,
+                            verticalTiles >= tilesLeft)) {
+      triggerGameWin();
+    }
   }
-  if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON)) {
+  if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON) && *firstClickIndex != -1) {
     click = GetMousePosition();
     int clickIndex = mouseClickToIndex(click, horizontalTiles, verticalTiles);
     if (clickIndex != -1 && tiles[clickIndex].isRevealed == 0) {
@@ -310,13 +335,14 @@ Tile *HandleInput(int *firstClickIndex, Tile *tiles, int horizontalTiles,
   }
   return tiles;
 }
+
 void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
   int firstClickIndex = -1;
-
+  int tilesLeft = horizontalTiles * verticalTiles - bombs;
   Tile *tiles = NULL;
   while (!WindowShouldClose()) {
     tiles = HandleInput(&firstClickIndex, tiles, horizontalTiles, verticalTiles,
-                        bombs);
+                        bombs, tilesLeft);
     BeginDrawing();
     ClearBackground(GRAY);
     drawMinesweeperGrid(horizontalTiles, verticalTiles);
