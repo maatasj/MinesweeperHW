@@ -286,6 +286,10 @@ int countTilesCompleted(Tile *tiles, int gridSizex, int gridSizey) {
 Tile *HandleInput(int *firstClickIndex, Tile *tiles, int horizontalTiles,
                   int verticalTiles, int bombs, int tilesLeft,
                   GameState *state) {
+
+  if (*state != GAME_PLAYING) {
+    return tiles;
+  }
   Vector2 click;
   if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
 
@@ -320,8 +324,9 @@ Tile *HandleInput(int *firstClickIndex, Tile *tiles, int horizontalTiles,
         }
       }
     }
-    if (tiles != NULL && countTilesCompleted(tiles, horizontalTiles,
-                                             verticalTiles) >= tilesLeft) {
+    if (*state == GAME_PLAYING && tiles != NULL &&
+        countTilesCompleted(tiles, horizontalTiles, verticalTiles) >=
+            tilesLeft) {
       *state = GAME_WON;
     }
   }
@@ -335,11 +340,6 @@ Tile *HandleInput(int *firstClickIndex, Tile *tiles, int horizontalTiles,
   return tiles;
 }
 
-/*GridConfig cfg = getGridConfig(gridSizex, gridSizey);
-// Reset game / Quit
-    DrawText("You lost:(", cfg.leftMargin + cfg.leftMargin,
-             cfg.topMargin + cfg.height, cfg.cubeSize, BLACK);
-*/
 void triggerGameState(GameState *state, Tile **tiles, int *firstClickIndex,
                       int gridSizex, int gridSizey) {
   if (state == NULL) {
@@ -367,6 +367,11 @@ void triggerGameState(GameState *state, Tile **tiles, int *firstClickIndex,
     }
     break;
   case GAME_WON:
+    if (tiles != NULL && *tiles != NULL) {
+      for (int i = 0; i < gridSizex * gridSizey; ++i) {
+        (*tiles)[i].isRevealed = 1;
+      }
+    }
     if (IsKeyPressed(KEY_R)) {
       if (*tiles != NULL) {
         free(*tiles);
@@ -380,6 +385,43 @@ void triggerGameState(GameState *state, Tile **tiles, int *firstClickIndex,
     return;
   }
 }
+void drawGameState(GameState state, int gridSizex, int gridSizey) {
+  if (state == GAME_PLAYING) {
+    return;
+  }
+
+  GridConfig cfg = getGridConfig(gridSizex, gridSizey);
+  const char *message = (state == GAME_WON) ? "You won!" : "You lost :(";
+  Color textColor = (state == GAME_WON) ? aged_gold : royal_crimson;
+
+  // Scale font to fit comfortably inside the top margin above the grid
+  int fontSize = cfg.topMargin / 2;
+  if (fontSize < 20)
+    fontSize = 20;
+  if (fontSize > 44)
+    fontSize = 44;
+
+  int textWidth = MeasureText(message, fontSize);
+  int posX = (GetScreenWidth() - textWidth) / 2;
+  int posY = (cfg.topMargin - fontSize) / 2;
+  if (posY < 10)
+    posY = 10;
+
+  DrawText(message, posX, posY, fontSize, textColor);
+
+  const char *hint = "Press R to restart";
+  int hintSize = fontSize / 2;
+  if (hintSize < 14)
+    hintSize = 14;
+  int hintWidth = MeasureText(hint, hintSize);
+  int hintX = (GetScreenWidth() - hintWidth) / 2;
+  int hintY = posY + fontSize + 4;
+
+  if (hintY + hintSize < cfg.topMargin) {
+    DrawText(hint, hintX, hintY, hintSize, parchment_cream);
+  }
+}
+
 void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
   int firstClickIndex = -1;
   int tilesLeft = horizontalTiles * verticalTiles - bombs;
@@ -395,6 +437,7 @@ void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
     ClearBackground(GRAY);
     drawMinesweeperGrid(horizontalTiles, verticalTiles);
     drawTiles(tiles, horizontalTiles, verticalTiles, bombs);
+    drawGameState(state, horizontalTiles, verticalTiles);
     EndDrawing();
   }
   free(tiles);
