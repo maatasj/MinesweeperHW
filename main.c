@@ -175,7 +175,8 @@ void drawMinesweeperGrid(int gridSizex, int gridSizey) {
     }
   }
 }
-void drawTiles(Tile *tiles, int gridSizex, int gridSizey, int bombs) {
+void drawTiles(Tile *tiles, int gridSizex, int gridSizey, int bombs,
+               Texture2D flagTex) {
   GridConfig cfg = getGridConfig(gridSizex, gridSizey);
   int i = 0;
 
@@ -190,18 +191,21 @@ void drawTiles(Tile *tiles, int gridSizex, int gridSizey, int bombs) {
       int posX = cfg.leftMargin + hor;
       int posY = cfg.topMargin + ver;
       int fontSize = cfg.cubeSize / 2;
-
+      // Draw flag
       if (tiles[i].isFlagged) {
-        const char *txt = "Flag";
-        int textWidth = MeasureText(txt, fontSize);
-        DrawRectangle(cfg.leftMargin + hor, cfg.topMargin + ver, cfg.cubeSize,
-                      cfg.cubeSize, DARKGRAY);
+        DrawRectangle(posX, posY, cfg.cubeSize, cfg.cubeSize, DARKGRAY);
+        DrawRectangleLines(posX, posY, cfg.cubeSize, cfg.cubeSize, BLACK);
 
-        DrawRectangleLines(cfg.leftMargin + hor, cfg.topMargin + ver,
-                           cfg.cubeSize, cfg.cubeSize, BLACK);
-        DrawText(txt, posX + (cfg.cubeSize - textWidth) / 2,
-                 posY + (cfg.cubeSize - fontSize) / 2, fontSize, BLACK);
+        float pad =
+            cfg.cubeSize * 0.15f; // <--- ADDED: 15% padding inside the tile
+        Rectangle src = {0.0f, 0.0f, (float)flagTex.width,
+                         (float)flagTex.height}; // <--- ADDED: full image
+        Rectangle dst = {posX + pad, posY + pad, cfg.cubeSize - pad * 2,
+                         cfg.cubeSize - pad * 2}; // <--- ADDED: scaled to tile
+        DrawTexturePro(flagTex, src, dst, (Vector2){0, 0}, 0.0f,
+                       WHITE); // <--- ADDED: WHITE keeps original image colors
       }
+      // Draw bomb
       if (tiles[i].isRevealed && tiles[i].isMine) {
         const char *txt = "BOMB";
         int textWidth = MeasureText(txt, fontSize / 2);
@@ -213,6 +217,7 @@ void drawTiles(Tile *tiles, int gridSizex, int gridSizey, int bombs) {
         DrawText(txt, posX + (cfg.cubeSize - textWidth) / 2,
                  posY + (cfg.cubeSize - fontSize / 2) / 2, fontSize / 2, BLACK);
       }
+      // Draw revealed tiles(numbers)
       if (tiles[i].isRevealed && tiles[i].neighboursMines > 0) {
         const char *txt = TextFormat("%d", tiles[i].neighboursMines);
         int textWidth = MeasureText(txt, fontSize);
@@ -224,6 +229,7 @@ void drawTiles(Tile *tiles, int gridSizex, int gridSizey, int bombs) {
         DrawText(txt, posX + (cfg.cubeSize - textWidth) / 2,
                  posY + (cfg.cubeSize - fontSize) / 2, fontSize, BLACK);
       }
+      // Draw revealed "0" tiles
       if (tiles[i].isRevealed && tiles[i].neighboursMines == 0 &&
           tiles[i].isMine == 0 && tiles[i].isFlagged == 0) {
 
@@ -427,7 +433,8 @@ void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
   int tilesLeft = horizontalTiles * verticalTiles - bombs;
   Tile *tiles = NULL;
   GameState state = GAME_PLAYING;
-
+  // Load textures
+  Texture2D FlagTex = LoadTexture("Assets/flag.png");
   while (!WindowShouldClose()) {
     tiles = HandleInput(&firstClickIndex, tiles, horizontalTiles, verticalTiles,
                         bombs, tilesLeft, &state);
@@ -436,11 +443,13 @@ void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
     BeginDrawing();
     ClearBackground(GRAY);
     drawMinesweeperGrid(horizontalTiles, verticalTiles);
-    drawTiles(tiles, horizontalTiles, verticalTiles, bombs);
+    drawTiles(tiles, horizontalTiles, verticalTiles, bombs, FlagTex);
     drawGameState(state, horizontalTiles, verticalTiles);
     EndDrawing();
   }
+  // Free memory
   free(tiles);
+  UnloadTexture(FlagTex);
 }
 int main() {
   srand(time(NULL));
