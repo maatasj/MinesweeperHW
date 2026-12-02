@@ -4,3 +4,4 @@ minesweeper
 compile_commands.json
 lib/
 include/
+gamesave.bin

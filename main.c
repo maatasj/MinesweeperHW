@@ -8,8 +8,10 @@ Expert: 30 × 16 tinklelis, 99 mines
 #include <stdlib.h>
 #include <stdnoreturn.h>
 #include <time.h>
+
 #define WIDTH 1440
 #define HEIGHT 900
+#define SAVEFILE "gamesave.bin"
 
 Color dark_charcoal = {38, 35, 34, 255};
 Color parchment_cream = {225, 216, 196, 255};
@@ -23,6 +25,7 @@ typedef struct {
   int isFlagged;
   int neighboursMines;
 } Tile;
+
 typedef struct {
   int leftMargin;
   int topMargin;
@@ -33,6 +36,81 @@ typedef struct {
 
 typedef enum { GAME_PLAYING, GAME_WON, GAME_LOST } GameState;
 
+typedef struct {
+  int horizontalTiles;
+  int verticalTiles;
+  int bombs;
+  int firstClickIndex;
+  GameState state;
+} GameSaveVariables;
+
+void saveGameToFile(const char *filename, const Tile *tiles,
+                    int horizontalTiles, int verticalTiles, int bombs,
+                    int firstClickIndex, GameState state) {
+  if (tiles == NULL || firstClickIndex == -1 || state != GAME_PLAYING) {
+    remove(filename);
+    return;
+  }
+
+  FILE *fp = fopen(filename, "wb");
+  if (fp == NULL) {
+    return;
+  }
+
+  GameSaveVariables header;
+  header.horizontalTiles = horizontalTiles;
+  header.verticalTiles = verticalTiles;
+  header.bombs = bombs;
+  header.firstClickIndex = firstClickIndex;
+  header.state = state;
+
+  int totalCells = (int)(horizontalTiles * verticalTiles);
+  if (fwrite(&header, sizeof(GameSaveVariables), 1, fp) != 1 ||
+      fwrite(tiles, sizeof(Tile), totalCells, fp) != totalCells) {
+    fclose(fp);
+    remove(filename);
+    return;
+  }
+
+  fclose(fp);
+}
+
+Tile *loadGameFromFile(const char *filename, int expectedHorizontal,
+                       int expectedVertical, int expectedBombs,
+                       int *firstClickIndex, GameState *state) {
+  FILE *fp = fopen(filename, "rb");
+  if (fp == NULL) {
+    return NULL;
+  }
+
+  GameSaveVariables header;
+  if (fread(&header, sizeof(GameSaveVariables), 1, fp) != 1 ||
+      header.horizontalTiles != expectedHorizontal ||
+      header.verticalTiles != expectedVertical ||
+      header.bombs != expectedBombs || header.firstClickIndex < 0 ||
+      header.state != GAME_PLAYING) {
+    fclose(fp);
+    return NULL;
+  }
+
+  int totalCells = (int)(header.horizontalTiles * header.verticalTiles);
+  Tile *tiles = malloc(sizeof(Tile) * totalCells);
+  if (tiles == NULL) {
+    fclose(fp);
+    return NULL;
+  }
+
+  if (fread(tiles, sizeof(Tile), totalCells, fp) != totalCells) {
+    free(tiles);
+    fclose(fp);
+    return NULL;
+  }
+
+  fclose(fp);
+  *firstClickIndex = header.firstClickIndex;
+  *state = header.state;
+  return tiles;
+}
 int isInArray(int num, int arr[], int len) {
   for (int i = 0; i < len; ++i) {
     if (arr[i] == num) {
@@ -370,6 +448,7 @@ void triggerGameState(GameState *state, Tile **tiles, int *firstClickIndex,
         *firstClickIndex = -1;
       }
       *state = GAME_PLAYING;
+      remove(SAVEFILE);
     }
     break;
   case GAME_WON:
@@ -387,6 +466,7 @@ void triggerGameState(GameState *state, Tile **tiles, int *firstClickIndex,
         *firstClickIndex = -1;
       }
       *state = GAME_PLAYING;
+      remove(SAVEFILE);
     }
     return;
   }
@@ -431,8 +511,10 @@ void drawGameState(GameState state, int gridSizex, int gridSizey) {
 void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
   int firstClickIndex = -1;
   int tilesLeft = horizontalTiles * verticalTiles - bombs;
-  Tile *tiles = NULL;
   GameState state = GAME_PLAYING;
+  Tile *tiles = loadGameFromFile(SAVEFILE, horizontalTiles, verticalTiles,
+                                 bombs, &firstClickIndex, &state);
+
   // Load textures
   Texture2D FlagTex = LoadTexture("Assets/flag.png");
   while (!WindowShouldClose()) {
@@ -441,12 +523,14 @@ void MinesweeperGame(int horizontalTiles, int verticalTiles, int bombs) {
     triggerGameState(&state, &tiles, &firstClickIndex, horizontalTiles,
                      verticalTiles);
     BeginDrawing();
-    ClearBackground(GRAY);
+    ClearBackground(WHITE);
     drawMinesweeperGrid(horizontalTiles, verticalTiles);
     drawTiles(tiles, horizontalTiles, verticalTiles, bombs, FlagTex);
     drawGameState(state, horizontalTiles, verticalTiles);
     EndDrawing();
   }
+  saveGameToFile(SAVEFILE, tiles, horizontalTiles, verticalTiles, bombs,
+                 firstClickIndex, state);
   // Free memory
   free(tiles);
   UnloadTexture(FlagTex);
