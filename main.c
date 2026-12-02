@@ -6,7 +6,6 @@ Expert: 30 × 16 tinklelis, 99 mines
 #include "raylib.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdnoreturn.h>
 #include <time.h>
 
 #define WIDTH 1440
@@ -234,8 +233,7 @@ Tile *generateTilesStructList(int horizontal, int vertical, int bombs,
   return tiles;
 }
 void drawWindow() {
-  SetConfigFlags(FLAG_WINDOW_HIGHDPI);
-  SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+  SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_WINDOW_RESIZABLE);
   InitWindow(WIDTH, HEIGHT, "Minesweeper by Matas Janavičius");
   SetTargetFPS(60);
   // SetWindowSize(width * 4 / 5, height * 4 / 5);
